@@ -88,6 +88,9 @@ msbuild IXRay.sln -p:Configuration=Release -p:Platform=Win32 -maxCpuCount -nolog
 *Build IX-Ray 1.4 SOC (Release/Debug/Mixed)* (`.vscode/tasks.json`),
 задача по умолчанию — Release.
 
+> Установка готовой сборки в игру (что качать и куда класть) —
+> см. [INSTALL.md](INSTALL.md).
+>
 > Платформа только Win32: в `IXRay.sln` нет x64-конфигураций, движок
 > SOC (X-Ray 1.0) — 32-битный. Попытка собрать `x64` локально или в CI
 > не поддерживается намеренно.
