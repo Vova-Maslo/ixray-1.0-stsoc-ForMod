@@ -125,8 +125,12 @@ jobs:
           path: |
             ~/.nuget/packages
 
+      # Restore runs unconditionally: the cache only holds the global
+      # NuGet folder (~/.nuget/packages), while projects import targets
+      # from the solution-local packages\ folder, which only
+      # `nuget restore` populates. Skipping it on a cache hit breaks
+      # the build with "NuGet package(s) that are missing".
       - name: Restore dependencies
-        if: steps.cache.outputs.cache-hit != 'true'
         run: |
           nuget restore $env:SOLUTION
 
