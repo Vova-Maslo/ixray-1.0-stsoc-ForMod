@@ -14,7 +14,7 @@ S.T.A.L.K.E.R.: Shadow of Chernobyl (далее — SOC). Вариантов д�
 | Runner | `windows-2022` (жёстко зафиксирован, **не** `windows-latest`) |
 | Решение | `IXRay.sln` |
 | Платформа | `Win32` (движок SOC 32-битный, других платформ в решении нет) |
-| Конфигурации | `Debug`, `Mixed`, `Release` |
+| Конфигурации | только `Release` (Debug/Mixed в CI временно не собираются; локально доступны через `build.ps1`) |
 | Flavor | `ixray-1.4-soc` |
 | Артефакты | `ixray-1.4-soc-binaries-*`, `ixray-1.4-soc-symbols-*`, `ixray-1.4-soc-libraries-*` |
 
