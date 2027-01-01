@@ -37,7 +37,7 @@ template<class T>
 						T		*my_ptr;
 					public:
 								iterator(){my_ptr=0;}
-								__forceinline iterator(T* i){ my_ptr=i; }
+								iterator(T* i);
 					iterator	operator ++ ()	{return my_ptr=((my_ptr)->next);}
 					T*			operator *	()	{return	my_ptr;}
 					bool		operator !=	 (iterator right){return my_ptr!=right.my_ptr;}
@@ -85,6 +85,12 @@ template<class T>
 				return iterator(0);
 			}
 	};
+
+template<class T>
+inline CPHItemList<T>::iterator::iterator(T* i)
+{
+	my_ptr=i;
+}
 
 template<class T>
 	class CPHItemStack : 
