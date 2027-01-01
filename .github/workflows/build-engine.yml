@@ -152,7 +152,7 @@ jobs:
         run: |
           $logFile = "build-$env:CONFIGURATION.log"
           if (Test-Path $logFile) {
-            $firstErrors = @(Select-String -Path $logFile -Pattern 'error [A-Z]+\d+:|fatal error' |
+            $firstErrors = @(Select-String -Path $logFile -Pattern 'error\s|fatal error' |
               Select-Object -First 20)
             if ($firstErrors.Count -gt 0) {
               foreach ($err in $firstErrors) {
