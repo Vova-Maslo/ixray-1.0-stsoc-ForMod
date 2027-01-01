@@ -13,6 +13,7 @@ on:
     paths:
       - '.github/workflows/**'
       - 'gamedata/**'
+      - 'mod/**'
       - 'sdk/**'
       - 'src/**'
       - '*.sln'
@@ -28,6 +29,7 @@ on:
     paths:
       - '.github/workflows/**'
       - 'gamedata/**'
+      - 'mod/**'
       - 'sdk/**'
       - 'src/**'
       - '*.sln'
@@ -229,3 +231,10 @@ jobs:
             lib/${{ env.PLATFORM }}/${{ matrix.config }}/*.lib
             lib/${{ env.PLATFORM }}/${{ matrix.config }}/*.exp
           if-no-files-found: warn
+
+      - name: Upload sandbox mod overlay
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.FLAVOR }}-mod-sandbox-${{ github.sha }}
+          path: mod/gamedata/**
+          if-no-files-found: error
