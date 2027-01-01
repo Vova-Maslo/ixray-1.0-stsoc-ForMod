@@ -238,3 +238,31 @@ jobs:
           name: ${{ env.FLAVOR }}-mod-sandbox-${{ github.sha }}
           path: mod/gamedata/**
           if-no-files-found: error
+
+      # Единый игровой архив одной структурой: bin\ движка, оверлей
+      # песочницы в gamedata\scripts и fsgame.ltx. Качать нужно
+      # именно его (SOC / X-Ray 1.0), не symbols-артефакт (~70 МБ PDB)
+      # и не смешивать с папкой сборки 1.6 (Clear Sky / CoP).
+      - name: Package game-ready SOC build
+        run: |
+          $pkg = 'ixray-1.4-soc-game'
+          New-Item -ItemType Directory -Force -Path "$pkg/bin", "$pkg/gamedata/scripts" | Out-Null
+          Copy-Item "bin/$env:PLATFORM/$env:CONFIGURATION/*.exe" "$pkg/bin/"
+          Copy-Item "bin/$env:PLATFORM/$env:CONFIGURATION/*.dll" "$pkg/bin/"
+          Copy-Item "mod/gamedata/scripts/*.script" "$pkg/gamedata/scripts/"
+          Copy-Item 'fsgame.ltx' $pkg/
+          Copy-Item 'INSTALL.md' "$pkg/README_INSTALL.md"
+          Copy-Item 'mod/README.md' "$pkg/README_MOD.md"
+          $zip = "ixray-1.4-soc-game-Win32-$env:CONFIGURATION-$env:GITHUB_SHA.zip"
+          Compress-Archive -Path $pkg -DestinationPath $zip
+          Write-Host "Package: $zip"
+          Get-ChildItem $pkg -Recurse -File | ForEach-Object {
+            Write-Host "  $($_.FullName.Replace((Get-Location).Path + '\', ''))"
+          }
+
+      - name: Upload packaged SOC game build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ixray-1.4-soc-game-${{ github.sha }}
+          path: ixray-1.4-soc-game-Win32-${{ matrix.config }}-${{ github.sha }}.zip
+          if-no-files-found: error

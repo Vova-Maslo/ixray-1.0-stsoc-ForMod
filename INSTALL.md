@@ -10,7 +10,7 @@
 | # | Что | Откуда | Зачем |
 | --- | --- | --- | --- |
 | 1 | Оригинальная S.T.A.L.K.E.R.: Shadow of Chernobyl | [Steam](https://store.steampowered.com/app/4500/) / [GOG](https://www.gog.com/game/stalker_shadow_of_chernobyl) | Игровые данные: все файлы `*.db*` из корня игры (`gamedata.db0`…`db8`, `localization.db` и т.п.). Движок монтирует любой архив `*.db*`, найденный в корне. |
-| 2 | Бинарники движка (Release) | GitHub Actions, run [53147493564](https://github.com/Vova-Maslo/ixray-1.0-stsoc-ForMod/actions/runs/53147493564) → раздел **Artifacts** → `ixray-1.4-soc-binaries-Win32-Release-….zip` (~10 МБ) | `XR_3DA.exe` и все `.dll` движка. Нужен вход в GitHub. Артефакты хранятся 90 дней с момента сборки. |
+| 2 | Готовая сборка игры одним архивом | GitHub Actions, последний успешный run → раздел **Artifacts** → `ixray-1.4-soc-game-<sha>.zip` (~10 МБ) | Внутри уже разложено: `bin\` (exe+dll движка), `gamedata\scripts\` (песочница без сюжета), `fsgame.ltx`, README. Нужен вход в GitHub. Артефакты хранятся 90 дней. Отдельные `…-binaries-…` содержат только bin; `…-symbols-…` (~70 МБ) — это PDB для отладки, в игру их класть не нужно. |
 | 3 | Microsoft Visual C++ Redistributable 2015–2022 (x86) | <https://aka.ms/vs/17/release/vc_redist.x86.exe> | Движок собран Visual Studio 2022 (v143). На многих системах уже стоит. |
 | 4 | DirectX End-User Runtime (June 2010) | <https://www.microsoft.com/en-us/download/details.aspx?id=35> (`dxwebsetup.exe`) | Рантаймы DirectX 9 (`d3dx9_*.dll`), которых нет в чистой Windows 10/11. |
 | 5 | `fsgame.ltx` | Корень этого репозитория | Описывает пути файловой системы движка (`$game_data$`, `_appdata_` для сейвов/логов). |
@@ -52,6 +52,12 @@
 оригинальной папки `bin\` (например, `bin_original\`), затем замените
 файлы в `bin\` нашим Release-архивом. Файлы `*.db*` в корне игры при
 этом остаются на месте.
+
+> **Только Shadow of Chernobyl (X-Ray 1.0).** Этот архив нельзя
+> класть в папку сборки 1.6 (Clear Sky / Call of Pripyat,
+> `xray-1.6-stcop`) и наоборот: у движков разные DLL и скриптовые
+> API, смесь даст ошибку загрузки скриптов при старте. Для SOC
+> нужна отдельная папка с розничными `*.db*` (п.1).
 
 ## Песочница без сюжета (тестовый мод)
 
