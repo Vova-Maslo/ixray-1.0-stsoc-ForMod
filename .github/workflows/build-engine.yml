@@ -135,14 +135,41 @@ jobs:
 
       - name: Build solution (IX-Ray 1.4 for SOC)
         run: |
-          msbuild $env:SOLUTION `
+          $logFile = "build-$env:CONFIGURATION.log"
+          & msbuild $env:SOLUTION `
             -p:Configuration=$env:CONFIGURATION `
             -p:Platform=$env:PLATFORM `
             -maxCpuCount `
-            -nologo
-          if ($LASTEXITCODE -ne 0) {
-            throw "MSBuild failed with exit code $LASTEXITCODE"
+            -nologo *>&1 | Tee-Object -FilePath $logFile
+          $buildExitCode = $LASTEXITCODE
+          if ($buildExitCode -ne 0) {
+            throw "MSBuild failed with exit code $buildExitCode (see $logFile)"
           }
+
+      - name: Report build errors
+        if: failure()
+        run: |
+          $logFile = "build-$env:CONFIGURATION.log"
+          if (Test-Path $logFile) {
+            $firstErrors = Select-String -Path $logFile -Pattern 'error [A-Z]+\d+:|fatal error' |
+              Select-Object -First 20
+            foreach ($err in $firstErrors) {
+              Write-Host "::error::$($err.Line.Trim())"
+            }
+            Write-Host "--- last 80 lines of $logFile ---"
+            Get-Content $logFile -Tail 80
+          } else {
+            Write-Host "::warning::Build log not found: $logFile"
+          }
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.FLAVOR }}-buildlog-${{ env.PLATFORM }}-${{ matrix.config }}-${{ github.sha }}
+          path: build-${{ matrix.config }}.log
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Verify build outputs
         run: |
