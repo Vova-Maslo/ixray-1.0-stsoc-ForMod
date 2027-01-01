@@ -245,19 +245,22 @@ jobs:
       # и не смешивать с папкой сборки 1.6 (Clear Sky / CoP).
       - name: Package game-ready SOC build
         run: |
-          $pkg = 'ixray-1.4-soc-game'
-          New-Item -ItemType Directory -Force -Path "$pkg/bin", "$pkg/gamedata/scripts" | Out-Null
-          Copy-Item "bin/$env:PLATFORM/$env:CONFIGURATION/*.exe" "$pkg/bin/"
-          Copy-Item "bin/$env:PLATFORM/$env:CONFIGURATION/*.dll" "$pkg/bin/"
-          Copy-Item "mod/gamedata/scripts/*.script" "$pkg/gamedata/scripts/"
-          Copy-Item 'fsgame.ltx' $pkg/
-          Copy-Item 'INSTALL.md' "$pkg/README_INSTALL.md"
-          Copy-Item 'mod/README.md' "$pkg/README_MOD.md"
+          # Корень архива = корень папки игры: распаковывается прямо
+          # в папку игры с заменой, вручную ничего раскладывать не
+          # нужно. Никаких лишних файлов: только XR_3DA.exe + DLL
+          # движка (без утилит xrAI/xrCompress/...), оверлей мода и
+          # fsgame.ltx. Розничные *.db* остаются от оригинальной игры.
+          $stage = 'gamepack'
+          New-Item -ItemType Directory -Force -Path "$stage/bin", "$stage/gamedata/scripts" | Out-Null
+          Copy-Item "bin/$env:PLATFORM/$env:CONFIGURATION/XR_3DA.exe" "$stage/bin/"
+          Copy-Item "bin/$env:PLATFORM/$env:CONFIGURATION/*.dll" "$stage/bin/"
+          Copy-Item "mod/gamedata/scripts/*.script" "$stage/gamedata/scripts/"
+          Copy-Item 'fsgame.ltx' $stage/
           $zip = "ixray-1.4-soc-game-Win32-$env:CONFIGURATION-$env:GITHUB_SHA.zip"
-          Compress-Archive -Path $pkg -DestinationPath $zip
+          Compress-Archive -Path "$stage/*" -DestinationPath $zip
           Write-Host "Package: $zip"
-          Get-ChildItem $pkg -Recurse -File | ForEach-Object {
-            Write-Host "  $($_.FullName.Replace((Get-Location).Path + '\', ''))"
+          Get-ChildItem $stage -Recurse -File | ForEach-Object {
+            Write-Host "  $($_.FullName.Substring((Get-Location).Path.Length + 1))"
           }
 
       - name: Upload packaged SOC game build
