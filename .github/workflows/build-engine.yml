@@ -140,8 +140,9 @@ jobs:
             -p:Configuration=$env:CONFIGURATION `
             -p:Platform=$env:PLATFORM `
             -maxCpuCount `
-            -nologo *>&1 | Tee-Object -FilePath $logFile
+            -nologo *>$logFile
           $buildExitCode = $LASTEXITCODE
+          Get-Content $logFile -Tail 30
           if ($buildExitCode -ne 0) {
             throw "MSBuild failed with exit code $buildExitCode (see $logFile)"
           }
@@ -151,10 +152,19 @@ jobs:
         run: |
           $logFile = "build-$env:CONFIGURATION.log"
           if (Test-Path $logFile) {
-            $firstErrors = Select-String -Path $logFile -Pattern 'error [A-Z]+\d+:|fatal error' |
-              Select-Object -First 20
-            foreach ($err in $firstErrors) {
-              Write-Host "::error::$($err.Line.Trim())"
+            $firstErrors = @(Select-String -Path $logFile -Pattern 'error [A-Z]+\d+:|fatal error' |
+              Select-Object -First 20)
+            if ($firstErrors.Count -gt 0) {
+              foreach ($err in $firstErrors) {
+                Write-Host "::error::$($err.Line.Trim())"
+              }
+            } else {
+              Write-Host "::error::No compiler error lines in $logFile, last lines:"
+              foreach ($line in (Get-Content $logFile -Tail 10)) {
+                $t = $line.Trim()
+                if ($t.Length -gt 240) { $t = $t.Substring(0, 240) }
+                if ($t) { Write-Host "::error::$t" }
+              }
             }
             Write-Host "--- last 80 lines of $logFile ---"
             Get-Content $logFile -Tail 80
