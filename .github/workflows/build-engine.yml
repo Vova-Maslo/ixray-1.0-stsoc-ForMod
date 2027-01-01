@@ -1,4 +1,10 @@
-name: 'Build engine'
+name: 'Build IX-Ray 1.4 for SOC'
+
+# Единственная собираемая конфигурация этого репозитория:
+#   IX-Ray 1.4 для S.T.A.L.K.E.R.: Shadow of Chernobyl (SOC)
+# Варианты для других игр серии (1.5 / Clear Sky, 1.6 / Call of Pripyat
+# и т.д.) в этом репозитории отсутствуют и никогда не собираются.
+# Подробнее см. BUILDING.md.
 
 on:
   push:
@@ -14,6 +20,8 @@ on:
       - '*.targets'
       - '*.ltx'
       - '*.bat'
+      - '.vsconfig'
+      - 'build.ps1'
   pull_request:
     branches:
       - '**'
@@ -27,33 +35,78 @@ on:
       - '*.targets'
       - '*.ltx'
       - '*.bat'
+      - '.vsconfig'
+      - 'build.ps1'
+  workflow_dispatch:
 
 defaults:
   run:
     shell: pwsh
 
+env:
+  # Единственная flavor сборки: IX-Ray 1.4 для Shadow of Chernobyl.
+  FLAVOR: 'ixray-1.4-soc'
+  SOLUTION: 'IXRay.sln'
+  # Движок SOC (X-Ray 1.0) - 32-битный, в решении только Win32.
+  PLATFORM: 'Win32'
+
+permissions:
+  contents: read
+
 jobs:
-  build-engine:
-    name: 'Build engine'
+  build:
+    name: 'IX-Ray 1.4 SOC (${{ matrix.config }})'
+
+    # Жёстко зафиксирован windows-2022. НЕ заменять на windows-latest:
+    # состав тулчейна (VS 2022 / v143, Windows SDK) на latest может
+    # измениться в любой момент и сломать сборку движка.
+    runs-on: windows-2022
+    timeout-minutes: 180
+
+    env:
+      CONFIGURATION: ${{ matrix.config }}
 
     strategy:
+      fail-fast: false
       matrix:
-        system:
-          - windows-2022
         config:
           - Debug
           - Mixed
           - Release
-        platform:
-          - Win32
 
-    runs-on: ${{ matrix.system }}
+    concurrency:
+      group: 'build-${{ github.workflow }}-${{ github.ref }}-${{ matrix.config }}'
+      cancel-in-progress: true
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Verify target flavor and runner pin
+        run: |
+          Write-Host "Flavor:        $env:FLAVOR"
+          Write-Host "Solution:      $env:SOLUTION"
+          Write-Host "Platform:      $env:PLATFORM"
+          Write-Host "Configuration: $env:CONFIGURATION"
+          Write-Host "Runner OS:     $env:RUNNER_OS ($([System.Environment]::OSVersion.VersionString))"
+          if (-not (Test-Path $env:SOLUTION)) {
+            throw "Solution not found: $env:SOLUTION"
+          }
+          # Проверяем именно значение runs-on (а не весь файл):
+          # все job'ы обязаны быть жёстко запинены на windows-2022.
+          $workflow = Get-Content '.github/workflows/build-engine.yml' -Raw
+          $runsOn = [regex]::Matches($workflow, '(?m)^\s*runs-on:\s*(\S+)') |
+            ForEach-Object { $_.Groups[1].Value.Trim() }
+          if (-not $runsOn) {
+            throw 'No runs-on found in workflow'
+          }
+          foreach ($runner in $runsOn) {
+            if ($runner -ne 'windows-2022') {
+              throw "Unexpected runner '$runner', expected pinned windows-2022"
+            }
+          }
 
       - name: Setup NuGet
         uses: nuget/setup-nuget@v2
@@ -64,9 +117,10 @@ jobs:
         uses: actions/cache@v4
         id: cache
         with:
-          key: Engine-NuGet-${{ hashFiles('**/packages.config') }}
+          key: Engine-NuGet-${{ env.FLAVOR }}-${{ env.PLATFORM }}-${{ hashFiles('**/packages.config') }}
           restore-keys: |
-            Engine-NuGet-${{ hashFiles('**/packages.config') }}
+            Engine-NuGet-${{ env.FLAVOR }}-${{ env.PLATFORM }}-${{ hashFiles('**/packages.config') }}
+            Engine-NuGet-${{ env.FLAVOR }}-${{ env.PLATFORM }}-
             Engine-NuGet-
           path: |
             ~/.nuget/packages
@@ -74,39 +128,62 @@ jobs:
       - name: Restore dependencies
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          nuget restore IXRay.sln
+          nuget restore $env:SOLUTION
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
-      - name: Build solution
+      - name: Build solution (IX-Ray 1.4 for SOC)
         run: |
-          msbuild IXRay.sln `
-            -p:Configuration=${{ matrix.config }} `
-            -p:Platform=${{ matrix.platform }} `
+          msbuild $env:SOLUTION `
+            -p:Configuration=$env:CONFIGURATION `
+            -p:Platform=$env:PLATFORM `
             -maxCpuCount `
             -nologo
+          if ($LASTEXITCODE -ne 0) {
+            throw "MSBuild failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Verify build outputs
+        run: |
+          $dir = "bin/$env:PLATFORM/$env:CONFIGURATION"
+          if (-not (Test-Path $dir)) {
+            throw "Build output directory not found: $dir"
+          }
+          $exe = @(Get-ChildItem $dir -Filter *.exe -File)
+          $dll = @(Get-ChildItem $dir -Filter *.dll -File)
+          $exe + $dll | ForEach-Object { Write-Host "  $($_.Name)" }
+          if ($exe.Count -eq 0) {
+            throw "No executables produced in $dir"
+          }
+          if ($dll.Count -eq 0) {
+            throw "No libraries produced in $dir"
+          }
+          Write-Host "Produced $($exe.Count) executable(s) and $($dll.Count) libraries in $dir"
 
       - name: Upload binaries
         uses: actions/upload-artifact@v4
         with:
-          name: engine-binaries-${{ matrix.system }}-${{ matrix.platform }}-${{ matrix.config }}-${{ github.sha }}
+          name: ${{ env.FLAVOR }}-binaries-${{ env.PLATFORM }}-${{ matrix.config }}-${{ github.sha }}
           path: |
-            bin/${{ matrix.platform }}/${{ matrix.config }}/*.exe
-            bin/${{ matrix.platform }}/${{ matrix.config }}/*.dll
+            bin/${{ env.PLATFORM }}/${{ matrix.config }}/*.exe
+            bin/${{ env.PLATFORM }}/${{ matrix.config }}/*.dll
+          if-no-files-found: error
 
       - name: Upload symbols
         uses: actions/upload-artifact@v4
         with:
-          name: engine-symbols-${{ matrix.system }}-${{ matrix.platform }}-${{ matrix.config }}-${{ github.sha }}
+          name: ${{ env.FLAVOR }}-symbols-${{ env.PLATFORM }}-${{ matrix.config }}-${{ github.sha }}
           path: |
-            bin/${{ matrix.platform }}/${{ matrix.config }}/*.pdb
-            lib/${{ matrix.platform }}/${{ matrix.config }}/*.pdb
+            bin/${{ env.PLATFORM }}/${{ matrix.config }}/*.pdb
+            lib/${{ env.PLATFORM }}/${{ matrix.config }}/*.pdb
+          if-no-files-found: warn
 
       - name: Upload libraries
         uses: actions/upload-artifact@v4
         with:
-          name: engine-libraries-${{ matrix.system }}-${{ matrix.platform }}-${{ matrix.config }}-${{ github.sha }}
+          name: ${{ env.FLAVOR }}-libraries-${{ env.PLATFORM }}-${{ matrix.config }}-${{ github.sha }}
           path: |
-            lib/${{ matrix.platform }}/${{ matrix.config }}/*.lib
-            lib/${{ matrix.platform }}/${{ matrix.config }}/*.exp
+            lib/${{ env.PLATFORM }}/${{ matrix.config }}/*.lib
+            lib/${{ env.PLATFORM }}/${{ matrix.config }}/*.exp
+          if-no-files-found: warn
