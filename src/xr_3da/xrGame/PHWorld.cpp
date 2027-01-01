@@ -15,6 +15,13 @@
 #include "PHSimpleCalls.h"
 #include "PHSynchronize.h"
 #include "phnetstate.h"
+
+// Explicit instantiation so the linker always has an external
+// definition of CPHItemList<CPHUpdateObject>::iterator's ctor:
+// in the Mixed configuration MSVC neither inlines nor emits
+// this implicitly inline template constructor in any TU,
+// leaving PHObject.obj with an unresolved external (LNK2019).
+template class CPHItemList<CPHUpdateObject>;
 //////////////////////////////////////////////////////////////
 //////////////CPHMesh///////////////////////////////////////////
 ///////////////////////////////////////////////////////////
