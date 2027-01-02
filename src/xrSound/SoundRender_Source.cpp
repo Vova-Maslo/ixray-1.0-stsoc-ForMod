@@ -44,69 +44,60 @@ bool ov_error(int res)
 
 void CSoundRender_Source::i_decompress_fr(OggVorbis_File* ovf, char* _dest, u32 left)
 {
-//*
-	float **pcm; 
-    int val;
-    long channels		= ov_info(ovf,-1)->channels;
-    long bytespersample	= 2 * channels;
-	int					dummy;
-    left				/= bytespersample;
-    short* buffer  		= (short*)_dest;
+	// IX-Ray: output is mono; multichannel input is downmixed
+	// by averaging channels (was: interleaved write with a
+	// wrong stride, corrupting stereo sources).
+	float **pcm;
+	int		val;
+	long	channels	= ov_info(ovf,-1)->channels;
+	int		dummy;
+	short*	buffer		= (short*)_dest;
+	left				/= 2; // mono output samples wanted
 	while (left){
 		int samples		= ov_read_float	(ovf,&pcm,left,&dummy);
-        if (samples>0){
-			for(int i=0;i<channels;i++) {
-            	float *src=pcm[i];
-                short *dest=((short *)buffer)+i;
-                for(int j=0;j<samples;j++) {
-                  	val=iFloor(src[j]*32768.f);
-                    if(val>32767)val=32767;
-                    else if(val<-32768)val=-32768;
-                    *dest=short(val);
-                    dest+=channels;
-                }
-            }
-            left 	-= samples;
-            buffer	+= samples;
-        }else{
-        	if (ov_error(samples)) continue; else break;
-        };
-	}
-}
-void CSoundRender_Source::i_decompress_hr(OggVorbis_File* ovf, char* _dest, u32 left)
-{
-//*
-	float **pcm; 
-    int val;
-    long channels		= ov_info(ovf,-1)->channels;
-    long bytespersample	= 2 * channels;
-	int					dummy;
-    left				/= bytespersample;	left*=2;
-    short* buffer  		= (short*)_dest;
-	while (left){
-		int samples		= ov_read_float	(ovf,&pcm,left,&dummy);
-        if (samples>0){
-			for(int i=0;i<channels;i++) {
-            	float *src=pcm[i];
-                short *dest=((short *)buffer)+i;
-                for(int j=0;j<samples/2;j++) {
-                	float val0 = src[j*2];
-                	float val1 = src[j*2+1];
-                	val=iFloor((val0+val1)*0.5f*32768.f);
-                    if(val>32767)val=32767;
-                    else if(val<-32768)val=-32768;
-                    *dest=short(val);
-                    dest+=channels;
-                }
-            }
-            left 	-= samples;
-            buffer	+= samples/2;
-        }else{
-        	if (ov_error(samples)) continue; else break;
-        };
+		if (samples>0){
+			for(int j=0;j<samples;j++) {
+				float sum	= 0.f;
+				for(int i=0;i<channels;i++)	sum	+= pcm[i][j];
+				val			= iFloor(sum/float(channels)*32768.f);
+				if(val>32767)val=32767;
+				else if(val<-32768)val=-32768;
+				*buffer++	= short(val);
+			}
+			left		-= samples;
+		}else{
+			if (ov_error(samples)) continue; else break;
+		};
 	}
 }
 
+void CSoundRender_Source::i_decompress_hr(OggVorbis_File* ovf, char* _dest, u32 left)
+{
+	// IX-Ray: 44.1k -> 22k by averaging sample pairs, plus
+	// channel downmix to mono (see i_decompress_fr).
+	float **pcm;
+	int		val;
+	long	channels	= ov_info(ovf,-1)->channels;
+	int		dummy;
+	short*	buffer		= (short*)_dest;
+	long	frames_left	= long(left/2)*2; // source frames to read
+	while (frames_left>0){
+		int samples		= ov_read_float	(ovf,&pcm,frames_left,&dummy);
+		if (samples>0){
+			for(int j=0;j<samples/2;j++) {
+				float sum	= 0.f;
+				for(int i=0;i<channels;i++)	sum	+= (pcm[i][j*2]+pcm[i][j*2+1]);
+				val			= iFloor(sum*0.5f/float(channels)*32768.f);
+				if(val>32767)val=32767;
+				else if(val<-32768)val=-32768;
+				*buffer++	= short(val);
+			}
+			frames_left	-= samples;
+		}else{
+			if (ov_error(samples)) continue; else break;
+		};
+	}
+}
 /*/
 
 	int					dummy;

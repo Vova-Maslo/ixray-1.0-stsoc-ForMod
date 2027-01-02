@@ -68,11 +68,15 @@ void CSoundRender_Source::LoadWave	(LPCSTR pName)
 	vorbis_info* ovi		= ov_info(&ovf,-1);
 	// verify
 	R_ASSERT3				(ovi,"Invalid source info:",pName);
-	R_ASSERT3				(ovi->channels==1,"Invalid source num channels:",pName);
+	// IX-Ray: multichannel sources (e.g. a stereo rain.ogg from
+	// another game version in a loose gamedata folder) are
+	// downmixed to mono in i_decompress_* instead of fataling.
+	if (ovi->channels!=1)
+		Msg					("! sound '%s' has %d channels, downmixing to mono",pName,ovi->channels);
 	R_ASSERT3				(ovi->rate==44100,"Invalid source rate:",pName);
 
 	WAVEFORMATEX wfxdest 	= SoundRender->wfm;
-	wfxdest.nChannels		= u16(ovi->channels); 
+	wfxdest.nChannels		= 1; // mono output, see above
 	wfxdest.nBlockAlign		= wfxdest.nChannels * wfxdest.wBitsPerSample / 8;
 	wfxdest.nAvgBytesPerSec = wfxdest.nSamplesPerSec * wfxdest.nBlockAlign;
 
