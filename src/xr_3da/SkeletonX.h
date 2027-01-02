@@ -41,6 +41,32 @@ struct vertRender			// T&B are not skinned, because in R2 skinning occurs always
 	Fvector	N;
 	float	u,v;
 };
+#pragma pack(push,2)
+struct vertBoned3W			// 70 bytes (1.5/1.6 engines)
+{
+	u16			m[3];
+	Fvector		P;
+	Fvector		N;
+	Fvector		T;
+	Fvector		B;
+	float		w[2];
+	float		u,v;
+	void	get_pos( Fvector& p ) { p.set(P); }
+};
+struct vertBoned4W			// 76 bytes (1.5/1.6 engines)
+{
+	u16			m[4];
+	Fvector		P;
+	Fvector		N;
+	Fvector		T;
+	Fvector		B;
+	float		w[3];
+	float		u,v;
+	void	get_pos( Fvector& p ) { p.set(P); }
+};
+#pragma pack(pop)
+static_assert(sizeof(vertBoned3W)==70,"vertBoned3W size");
+static_assert(sizeof(vertBoned4W)==76,"vertBoned4W size");
 #pragma pack(pop)
 
 struct SEnumVerticesCallback;

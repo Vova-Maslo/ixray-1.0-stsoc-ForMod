@@ -320,7 +320,8 @@ void CSkeletonX::_Load	(const char* N, IReader *data, u32& dwVertCount)
 	Render->shader_option_skinning	(-1);
 	switch		(dwVertType)
 	{
-	case OGF_VERTEXFORMAT_FVF_1L: // 1-Link
+	case OGF_VERTEXFORMAT_FVF_1L:
+	case 1: // plain type code (legacy SDK exports) // 1-Link
 		{
 			size				= dwVertCount*sizeof(vertBoned1W);
 			vertBoned1W* VO = (vertBoned1W*)data->pointer();
@@ -353,7 +354,8 @@ void CSkeletonX::_Load	(const char* N, IReader *data, u32& dwVertCount)
 #endif        
 		}
 		break;
-	case OGF_VERTEXFORMAT_FVF_2L: // 2-Link
+	case OGF_VERTEXFORMAT_FVF_2L:
+	case 2: // plain type code (legacy SDK exports) // 2-Link
 		{
 			size			= dwVertCount*sizeof(vertBoned2W);
 			vertBoned2W* VO = (vertBoned2W*)data->pointer();
@@ -372,6 +374,66 @@ void CSkeletonX::_Load	(const char* N, IReader *data, u32& dwVertCount)
 				// software
 				crc			= crc32	(data->pointer(),size);
 				Vertices2W.create	(crc,dwVertCount,(vertBoned2W*)data->pointer());
+				Render->shader_option_skinning	(-1);
+			}
+		}
+		break;
+	case OGF_VERTEXFORMAT_FVF_3L: // 3-Link (1.5/1.6 files)
+	case OGF_VERTEXFORMAT_FVF_4L: // 4-Link (1.5/1.6 files)
+	case 3: // plain type codes used by some SDK exports
+	case 4:
+		{
+			// IX-Ray: this engine skins at most 2 weights. Convert
+			// 3W/4W vertices keeping the two strongest weights
+			// (renormalized). Converted data is stored in
+			// Vertices2W and used by both SW skinning and the
+			// HW geometry builder (_Load_hw).
+			const u32	nBones	= (dwVertType==OGF_VERTEXFORMAT_FVF_4L || dwVertType==4) ? 4 : 3;
+			xr_vector<vertBoned2W>	conv;
+			conv.resize				(dwVertCount);
+			Msg						("* converting skinned model '%s' (%u-link) to 2-weight skinning",N,nBones);
+			for (it=0; it<dwVertCount; it++)
+			{
+				u16			bm[4] = {0,0,0,0};
+				float		bw[4] = {0.f,0.f,0.f,0.f};
+				vertBoned2W&	D = conv[it];
+				if (4==nBones)
+				{
+					vertBoned4W&	S = ((vertBoned4W*)data->pointer())[it];
+					D.P=S.P; D.N=S.N; D.T=S.T; D.B=S.B; D.u=S.u; D.v=S.v;
+					bm[0]=S.m[0]; bm[1]=S.m[1]; bm[2]=S.m[2]; bm[3]=S.m[3];
+					bw[0]=S.w[0]; bw[1]=S.w[1]; bw[2]=S.w[2]; bw[3]=1.f-bw[0]-bw[1]-bw[2];
+				} else {
+					vertBoned3W&	S = ((vertBoned3W*)data->pointer())[it];
+					D.P=S.P; D.N=S.N; D.T=S.T; D.B=S.B; D.u=S.u; D.v=S.v;
+					bm[0]=S.m[0]; bm[1]=S.m[1]; bm[2]=S.m[2];
+					bw[0]=S.w[0]; bw[1]=S.w[1]; bw[2]=1.f-bw[0]-bw[1];
+				}
+				int i_best=-1, i_second=-1;
+				for (u32 b=0;b<nBones;b++)
+				{
+					if (bw[b]<0.f) bw[b]=0.f;
+					if (bids.end()==std::find(bids.begin(),bids.end(),bm[b]))	bids.push_back(bm[b]);
+					if (bm[b]>sw_bones)																				sw_bones=bm[b];
+					if (i_best<0 || bw[b]>bw[i_best])							{ i_second=i_best; i_best=int(b); }
+					else if (i_second<0 || bw[b]>bw[i_second])			{ i_second=int(b); }
+				}
+				float wsum		= bw[i_best] + bw[i_second];
+				D.matrix0			= bm[i_best];
+				D.matrix1			= bm[i_second];
+				D.w					= (wsum>0.f) ? bw[i_best]/wsum : 1.f;
+			}
+			size	= dwVertCount*sizeof(vertBoned2W);
+			if (dwVertCount)
+			{
+				crc	= crc32(&conv[0],size);
+				Vertices2W.create	(crc,dwVertCount,&conv[0]);
+			}
+			if	(sw_bones<=hw_bones) {
+				RenderMode						= RM_SKINNING_2B;
+				RMS_bonecount					= sw_bones+1;
+				Render->shader_option_skinning	(2);
+			} else {
 				Render->shader_option_skinning	(-1);
 			}
 		}

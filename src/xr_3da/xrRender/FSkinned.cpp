@@ -258,7 +258,9 @@ void CSkeletonX_ext::_Load_hw	(Fvisual& V, void *	_verts_)
 			R_CHK				(HW.pDevice->CreateVertexBuffer(V.vCount*vStride,dwUsage,0,D3DPOOL_MANAGED,&V.p_rm_Vertices,0));
 			R_CHK				(V.p_rm_Vertices->Lock(0,0,(void**)&bytes,0));
 			vertHW_2W*		dst	= (vertHW_2W*)bytes;
-			vertBoned2W*	src = (vertBoned2W*)_verts_;
+			// IX-Ray: 3W/4W models were converted to 2W in _Load and
+			// keep their data in Vertices2W; native 2L models use raw data.
+			vertBoned2W*	src = *Vertices2W ? *Vertices2W : (vertBoned2W*)_verts_;
 			for (u32 it=0; it<V.vCount; it++)	{
 				Fvector2	uv; uv.set(src->u,src->v);
 				dst->set	(src->P,src->N,src->T,src->B,uv,int(src->matrix0)*3,int(src->matrix1)*3,src->w);
