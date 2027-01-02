@@ -256,6 +256,7 @@ jobs:
           Copy-Item "bin/$env:PLATFORM/$env:CONFIGURATION/*.dll" "$stage/bin/"
           Copy-Item "mod/gamedata/scripts/*.script" "$stage/gamedata/scripts/"
           Copy-Item 'fsgame.ltx' $stage/
+          Copy-Item 'Start_SOC.bat' $stage/
           # VC++ Redistributable (x86) - без него Windows показывает
           # ошибку запуска 0xc000007b. Установщик кладётся в корень
           # архива, чтобы запустить ДО игры; после установки его

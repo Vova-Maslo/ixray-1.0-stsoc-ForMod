@@ -540,6 +540,42 @@ void CLocatorAPI::setup_fs_path		(LPCSTR fs_name)
 
 IReader *CLocatorAPI::setup_fs_ltx	(LPCSTR fs_name)
 {
+	// IX-Ray: fsgame.ltx historically searched only in the current
+	// working directory. Double-clicking bin\XR_3DA.exe makes the
+	// cwd bin\, while the file lives in the game root (exe parent).
+	// Fall back to exe folder / its parent and switch cwd there,
+	// so $fs_root$ also resolves to the game root.
+	{
+		LPCSTR	ltx_name	= (fs_name && *fs_name) ? fs_name : FSLTX;
+		if (!strchr(ltx_name,'\\') && !strchr(ltx_name,'/') && !strchr(ltx_name,':'))
+		{
+			if (INVALID_FILE_ATTRIBUTES == GetFileAttributesA(ltx_name))
+			{
+				string_path	candidate;
+
+				strconcat		(sizeof(candidate),candidate,Core.ApplicationPath,ltx_name);
+				if (INVALID_FILE_ATTRIBUTES != GetFileAttributesA(candidate))
+					SetCurrentDirectory	(Core.ApplicationPath);
+				else
+				{
+					string_path	parent_path;
+					strcpy_s		(parent_path,sizeof(parent_path),Core.ApplicationPath);
+					u32		len	= xr_strlen(parent_path);
+					while (len > 1 && (parent_path[len-1]=='\\' || parent_path[len-1]=='/'))
+						parent_path[--len] = 0;
+					LPSTR		slash	= strrchr(parent_path,'\\');
+					if (!slash) slash = strrchr(parent_path,'/');
+					if (slash)
+					{
+						*(slash+1) = 0;
+						strconcat		(sizeof(candidate),candidate,parent_path,ltx_name);
+						if (INVALID_FILE_ATTRIBUTES != GetFileAttributesA(candidate))
+							SetCurrentDirectory	(parent_path);
+					}
+				}
+			}
+		}
+	}
 	setup_fs_path	(fs_name);
 
 //	if (m_Flags.is(flTargetFolderOnly)) {
