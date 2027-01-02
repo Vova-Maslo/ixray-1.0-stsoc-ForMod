@@ -256,6 +256,15 @@ jobs:
           Copy-Item "bin/$env:PLATFORM/$env:CONFIGURATION/*.dll" "$stage/bin/"
           Copy-Item "mod/gamedata/scripts/*.script" "$stage/gamedata/scripts/"
           Copy-Item 'fsgame.ltx' $stage/
+          # VC++ Redistributable (x86) - без него Windows показывает
+          # ошибку запуска 0xc000007b. Установщик кладётся в корень
+          # архива, чтобы запустить ДО игры; после установки его
+          # можно удалить, игре он не нужен.
+          try {
+            Invoke-WebRequest -Uri 'https://aka.ms/vs/17/release/vc_redist.x86.exe' -OutFile "$stage/vc_redist.x86.exe"
+          } catch {
+            Write-Host "::warning::Could not download vc_redist.x86.exe: $_"
+          }
           $zip = "ixray-1.4-soc-game-Win32-$env:CONFIGURATION-$env:GITHUB_SHA.zip"
           Compress-Archive -Path "$stage/*" -DestinationPath $zip
           Write-Host "Package: $zip"
