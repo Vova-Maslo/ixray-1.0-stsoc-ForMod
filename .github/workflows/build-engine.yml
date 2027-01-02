@@ -235,6 +235,11 @@ jobs:
           New-Item -ItemType Directory -Force -Path "$stage/bin", "$stage/gamedata/scripts", "$stage/gamedata/config/gameplay" | Out-Null
           Copy-Item "bin/$env:PLATFORM/$env:CONFIGURATION/XR_3DA.exe" "$stage/bin/"
           Copy-Item "bin/$env:PLATFORM/$env:CONFIGURATION/*.dll" "$stage/bin/"
+          # Все скрипты этого движка (435 файлов): чужие loose-скрипты
+          # от 1.6 в папке игры (напр. ui_main_menu с SendScriptCallback,
+          # которого нет в SOC 1.0) иначе роняют главное меню.
+          # Поверх — два скрипта песочницы из mod\.
+          Copy-Item 'gamedata/scripts' "$stage/gamedata/" -Recurse
           Copy-Item "mod/gamedata/scripts/*.script" "$stage/gamedata/scripts/"
           Copy-Item 'gamedata/shaders' "$stage/gamedata/" -Recurse
           Copy-Item 'gamedata/shaders.xr' "$stage/gamedata/"
@@ -248,12 +253,14 @@ jobs:
           Compress-Archive -Path "$stage/*" -DestinationPath $zip
           Write-Host "Package: $zip"
           Get-ChildItem $stage -Recurse -File |
-            Where-Object { $_.FullName -notmatch '\\shaders\\' -and $_.FullName -notmatch '\\config\\gameplay\\' } |
+            Where-Object { $_.FullName -notmatch '\\shaders\\' -and $_.FullName -notmatch '\\config\\gameplay\\' -and $_.FullName -notmatch '\\scripts\\' } |
             ForEach-Object {
               Write-Host "  $($_.FullName.Substring((Get-Location).Path.Length + 1))"
             }
           $shaderFiles = @(Get-ChildItem "$stage/gamedata/shaders" -Recurse -File)
           Write-Host "  gamedata\shaders\... ($($shaderFiles.Count) files)"
+          $scriptFiles = @(Get-ChildItem "$stage/gamedata/scripts" -Recurse -File)
+          Write-Host "  gamedata\scripts\... ($($scriptFiles.Count) files)"
 
       - name: Upload packaged SOC game build
         uses: actions/upload-artifact@v4
