@@ -205,32 +205,9 @@ jobs:
           }
           Write-Host "Produced $($exe.Count) executable(s) and $($dll.Count) libraries in $dir"
 
-      - name: Upload binaries
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ env.FLAVOR }}-binaries-${{ env.PLATFORM }}-${{ matrix.config }}-${{ github.sha }}
-          path: |
-            bin/${{ env.PLATFORM }}/${{ matrix.config }}/*.exe
-            bin/${{ env.PLATFORM }}/${{ matrix.config }}/*.dll
-          if-no-files-found: error
-
-      - name: Upload symbols
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ env.FLAVOR }}-symbols-${{ env.PLATFORM }}-${{ matrix.config }}-${{ github.sha }}
-          path: |
-            bin/${{ env.PLATFORM }}/${{ matrix.config }}/*.pdb
-            lib/${{ env.PLATFORM }}/${{ matrix.config }}/*.pdb
-          if-no-files-found: warn
-
-      - name: Upload libraries
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ env.FLAVOR }}-libraries-${{ env.PLATFORM }}-${{ matrix.config }}-${{ github.sha }}
-          path: |
-            lib/${{ env.PLATFORM }}/${{ matrix.config }}/*.lib
-            lib/${{ env.PLATFORM }}/${{ matrix.config }}/*.exp
-          if-no-files-found: warn
+      # Публикуем только игровой архив и оверлей песочницы:
+      # отдельные binaries/symbols(~70 МБ PDB)/libraries больше не
+      # загружаем — так сборка доходит до пользователя заметно быстрее.
 
       - name: Upload sandbox mod overlay
         uses: actions/upload-artifact@v4
@@ -240,38 +217,39 @@ jobs:
           if-no-files-found: error
 
       # Единый игровой архив одной структурой: bin\ движка, оверлей
-      # песочницы в gamedata\scripts и fsgame.ltx. Качать нужно
-      # именно его (SOC / X-Ray 1.0), не symbols-артефакт (~70 МБ PDB)
-      # и не смешивать с папкой сборки 1.6 (Clear Sky / CoP).
+      # песочницы в gamedata\scripts, шейдеры движка и fsgame.ltx.
+      # Качать нужно именно его (SOC / X-Ray 1.0); не смешивать с
+      # папкой сборки 1.6 (Clear Sky / CoP).
       - name: Package game-ready SOC build
         run: |
           # Корень архива = корень папки игры: распаковывается прямо
           # в папку игры с заменой, вручную ничего раскладывать не
           # нужно. Никаких лишних файлов: только XR_3DA.exe + DLL
-          # движка (без утилит xrAI/xrCompress/...), оверлей мода и
-          # fsgame.ltx. Розничные *.db* остаются от оригинальной игры.
+          # движка (без утилит xrAI/xrCompress/...), оверлей мода,
+          # шейдеры этого движка (gamedata\shaders + shaders.xr —
+          # иначе в папке со следами сборки 1.6 движок не находит
+          # свои блендеры, напр. postprocess_cm) и fsgame.ltx.
+          # Розничные *.db* остаются от оригинальной игры.
+          # vc_redist.x86.exe в архив НЕ кладём (по просьбе).
           $stage = 'gamepack'
           New-Item -ItemType Directory -Force -Path "$stage/bin", "$stage/gamedata/scripts" | Out-Null
           Copy-Item "bin/$env:PLATFORM/$env:CONFIGURATION/XR_3DA.exe" "$stage/bin/"
           Copy-Item "bin/$env:PLATFORM/$env:CONFIGURATION/*.dll" "$stage/bin/"
           Copy-Item "mod/gamedata/scripts/*.script" "$stage/gamedata/scripts/"
+          Copy-Item 'gamedata/shaders' "$stage/gamedata/" -Recurse
+          Copy-Item 'gamedata/shaders.xr' "$stage/gamedata/"
           Copy-Item 'fsgame.ltx' $stage/
           Copy-Item 'Start_SOC.bat' $stage/
-          # VC++ Redistributable (x86) - без него Windows показывает
-          # ошибку запуска 0xc000007b. Установщик кладётся в корень
-          # архива, чтобы запустить ДО игры; после установки его
-          # можно удалить, игре он не нужен.
-          try {
-            Invoke-WebRequest -Uri 'https://aka.ms/vs/17/release/vc_redist.x86.exe' -OutFile "$stage/vc_redist.x86.exe"
-          } catch {
-            Write-Host "::warning::Could not download vc_redist.x86.exe: $_"
-          }
           $zip = "ixray-1.4-soc-game-Win32-$env:CONFIGURATION-$env:GITHUB_SHA.zip"
           Compress-Archive -Path "$stage/*" -DestinationPath $zip
           Write-Host "Package: $zip"
-          Get-ChildItem $stage -Recurse -File | ForEach-Object {
-            Write-Host "  $($_.FullName.Substring((Get-Location).Path.Length + 1))"
-          }
+          Get-ChildItem $stage -Recurse -File |
+            Where-Object { $_.FullName -notmatch '\\shaders\\' } |
+            ForEach-Object {
+              Write-Host "  $($_.FullName.Substring((Get-Location).Path.Length + 1))"
+            }
+          $shaderFiles = @(Get-ChildItem "$stage/gamedata/shaders" -Recurse -File)
+          Write-Host "  gamedata\shaders\... ($($shaderFiles.Count) files)"
 
       - name: Upload packaged SOC game build
         uses: actions/upload-artifact@v4

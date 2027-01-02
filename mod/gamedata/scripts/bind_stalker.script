@@ -327,23 +327,26 @@ function actor_binder:update(delta)
 
 		level_tasks.add_lchanger_location()
 		-- SANDBOX MOD (test): one-time move to Agroprom, no storyline.
-		if not has_alife_info("sandbox_started") and _G.sandbox_stage == nil then
+		-- Do NOT invent info portions here (sandbox_started etc.):
+		-- an id missing from info_portions.xml makes the engine
+		-- assert in CInfoPortion::Load. Keep state in _G only.
+		if _G.sandbox_stage == nil then
 			if level.name() ~= "l03_agroprom" then
 				_G.sandbox_stage = 1
-				pcall(function() self.object:give_info_portion("sandbox_started") end)
-				pcall(function() self.object:disable_info_portion("storyline_actor_start") end)
-				pcall(function() self.object:disable_info_portion("autojump_enabled") end)
 				printf("SANDBOX: moving actor from %s to l03_agroprom", level.name())
-				get_console():execute("jump_to_level l03_agroprom")
+				-- same sequence as retail autojump in level_tasks.proceed
+				pcall(function()
+					get_console():execute("flush")
+					get_console():execute("jump_to_level l03_agroprom")
+				end)
+			end
 		end
-	end
-		if level.name() == "l03_agroprom" and _G.sandbox_stage == 1 and not has_alife_info("sandbox_teleported") then
+		if level.name() == "l03_agroprom" and _G.sandbox_stage == 1 then
 			_G.sandbox_stage = 2
-			pcall(function() self.object:give_info_portion("sandbox_teleported") end)
 			-- Test point on Agroprom arrival road (tunnel area); refine after live test.
 			local ok_tp, err_tp = pcall(function() self.object:set_actor_position(vector():set(-47.207, -0.364, -40.833)) end)
 			printf("SANDBOX: teleport to Agroprom test point ok=%s err=%s", tostring(ok_tp), tostring(err_tp))
-	end
+		end
 
 		self.bCheckStart = false		
 	end		

@@ -75,8 +75,28 @@ BOOL CRenderTarget::Create	()
 	if (RImplementation.o.distortion)	s_postprocess_D[0].create("postprocess_d");
 	if (RImplementation.o.color_mapping)
 	{
-		s_postprocess[1].create("postprocess_cm");
-		if (RImplementation.o.distortion)	s_postprocess_D[1].create("postprocess_dcm");
+		// IX-Ray: postprocess_cm/dcm may be absent when shaders.xr or
+		// shader scripts come from another game version (e.g. 1.6
+		// leftovers in a loose gamedata folder). _GetBlender would
+		// fatal-error in that case; disable the optional effects
+		// instead so the game still starts.
+		BOOL	b_cmap	= Device.Resources->_FindBlender("postprocess_cm") || Device.Resources->_lua_HasShader("postprocess_cm");
+		if (!b_cmap)
+		{
+			Msg				("! color_mapping unavailable: shader 'postprocess_cm' not found, disabling");
+			RImplementation.o.color_mapping	= FALSE;
+		} else {
+			s_postprocess[1].create("postprocess_cm");
+			if (RImplementation.o.distortion)
+			{
+				if (Device.Resources->_FindBlender("postprocess_dcm") || Device.Resources->_lua_HasShader("postprocess_dcm"))
+					s_postprocess_D[1].create("postprocess_dcm");
+				else {
+					Msg				("! distortion+colormap unavailable: shader 'postprocess_dcm' not found, disabling distortion");
+					RImplementation.o.distortion	= FALSE;
+				}
+			}
+		}
 	}
 	g_postprocess.create				(D3DFVF_XYZRHW|D3DFVF_DIFFUSE|D3DFVF_SPECULAR|D3DFVF_TEX3,RCache.Vertex.Buffer(),RCache.QuadIB);
 	return	RT->valid() && RT_distort->valid();
