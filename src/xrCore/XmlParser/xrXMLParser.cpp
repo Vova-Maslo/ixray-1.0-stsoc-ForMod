@@ -84,7 +84,13 @@ void CXml::Load(LPCSTR path, LPCSTR  xml_filename)
 	{
 		string1024			str;
 		sprintf_s				(str, "XML file:%s value:%s errDescr:%s",m_xml_file_name,m_Doc.Value(), m_Doc.ErrorDesc());
-		R_ASSERT2			(false, str);
+		// IX-Ray: do not fatal on malformed XML (truncated file or
+		// a copy from another game version): log loudly and
+		// continue with an empty document. Root-requiring loaders
+		// (e.g. info portions) treat NULL root as zero items.
+		Msg					("! %s",str);
+		m_root				= NULL;
+		return;
 	} 
 
 	m_root					= m_Doc.FirstChildElement();

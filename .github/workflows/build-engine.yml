@@ -232,19 +232,23 @@ jobs:
           # Розничные *.db* остаются от оригинальной игры.
           # vc_redist.x86.exe в архив НЕ кладём (по просьбе).
           $stage = 'gamepack'
-          New-Item -ItemType Directory -Force -Path "$stage/bin", "$stage/gamedata/scripts" | Out-Null
+          New-Item -ItemType Directory -Force -Path "$stage/bin", "$stage/gamedata/scripts", "$stage/gamedata/config/gameplay" | Out-Null
           Copy-Item "bin/$env:PLATFORM/$env:CONFIGURATION/XR_3DA.exe" "$stage/bin/"
           Copy-Item "bin/$env:PLATFORM/$env:CONFIGURATION/*.dll" "$stage/bin/"
           Copy-Item "mod/gamedata/scripts/*.script" "$stage/gamedata/scripts/"
           Copy-Item 'gamedata/shaders' "$stage/gamedata/" -Recurse
           Copy-Item 'gamedata/shaders.xr' "$stage/gamedata/"
+          # Полный валидный набор info_*.xml: битая/чужая копия
+          # (напр. усечённая из src/resources или от 1.6) иначе
+          # роняет движок в CXml::Load при загрузке инфопоршнов.
+          Copy-Item 'gamedata/config/gameplay/info_*.xml' "$stage/gamedata/config/gameplay/"
           Copy-Item 'fsgame.ltx' $stage/
           Copy-Item 'Start_SOC.bat' $stage/
           $zip = "ixray-1.4-soc-game-Win32-$env:CONFIGURATION-$env:GITHUB_SHA.zip"
           Compress-Archive -Path "$stage/*" -DestinationPath $zip
           Write-Host "Package: $zip"
           Get-ChildItem $stage -Recurse -File |
-            Where-Object { $_.FullName -notmatch '\\shaders\\' } |
+            Where-Object { $_.FullName -notmatch '\\shaders\\' -and $_.FullName -notmatch '\\config\\gameplay\\' } |
             ForEach-Object {
               Write-Host "  $($_.FullName.Substring((Get-Location).Path.Length + 1))"
             }
