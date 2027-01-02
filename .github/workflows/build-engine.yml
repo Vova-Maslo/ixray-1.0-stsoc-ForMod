@@ -239,8 +239,13 @@ jobs:
           # от 1.6 в папке игры (напр. ui_main_menu с SendScriptCallback,
           # которого нет в SOC 1.0) иначе роняют главное меню.
           # Поверх — два скрипта песочницы из mod\.
-          Copy-Item 'gamedata/scripts' "$stage/gamedata/" -Recurse
+          Copy-Item 'gamedata/scripts/*.script' "$stage/gamedata/scripts/"
           Copy-Item "mod/gamedata/scripts/*.script" "$stage/gamedata/scripts/"
+          foreach ($f in 'bind_stalker.script','level_tasks.script','ui_main_menu.script','_g.script') {
+            if (-not (Test-Path "$stage/gamedata/scripts/$f")) {
+              throw "Missing $f in game package"
+            }
+          }
           Copy-Item 'gamedata/shaders' "$stage/gamedata/" -Recurse
           Copy-Item 'gamedata/shaders.xr' "$stage/gamedata/"
           # Полный валидный набор info_*.xml: битая/чужая копия
